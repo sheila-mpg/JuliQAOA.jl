@@ -47,13 +47,36 @@ function grad!(G::Vector, angles::Vector, mixer::Mixer, obj_vals::AbstractVector
     grad!(G, sv, angles, mixer, obj_vals, measure; flip_sign=flip_sign)
 end
 
-function grad!(G::Vector, sv::Vector, angles::Vector, mixer::Mixer, obj_vals::AbstractVector, measure::AbstractVector=obj_vals; flip_sign=false)
-    sv_copy = copy(sv)
-    dsv = zeros(ComplexF64, mixer.N)
+
+#ORIGINAL VERSION IN PACKAGE
+# function grad!(G::Vector, sv::Vector, angles::Vector, mixer::Mixer, obj_vals::AbstractVector, measure::AbstractVector=obj_vals; flip_sign=false)
+#     sv_copy = copy(sv)
+#     dsv = zeros(ComplexF64, mixer.N)
+#     G .= 0.0
+#     f(a,b) = (flip_sign ? -1 : 1)*exp_value!(a, b, mixer, obj_vals, measure)
+#     Enzyme.autodiff(Reverse, f, DuplicatedNoNeed(sv_copy,dsv), Duplicated(angles, G))
+# end
+
+
+#MODIFIED VERSION COMPATIBLE WITH LATEST ENZYME
+function grad!(G::Vector, sv::Vector, angles::Vector, mixer::Mixer,
+               obj_vals::AbstractVector, measure::AbstractVector=obj_vals;
+               flip_sign=false)
+
     G .= 0.0
-    f(a,b) = (flip_sign ? -1 : 1)*exp_value!(a, b, mixer, obj_vals, measure)
-    Enzyme.autodiff(Reverse, f, Duplicated(sv_copy, dsv), Duplicated(angles, G))
+    sgn = flip_sign ? -1 : 1
+
+    fθ(θ) = sgn * exp_value(sv, θ, mixer, obj_vals, measure)
+
+    Enzyme.autodiff(
+        Reverse,
+        Const(fθ),
+        Enzyme.Duplicated(angles, G), 
+    )
 end
+
+
+
 
 """
     find_local_minimum(angles, mixer, obj_vals)
